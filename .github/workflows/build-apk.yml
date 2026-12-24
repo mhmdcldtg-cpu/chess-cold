@@ -36,6 +36,8 @@ jobs:
             mkdir -p /tmp/sf/pkg
             tar -xzf /tmp/sf/stockfish.tgz -C /tmp/sf/pkg
             find /tmp/sf/pkg -maxdepth 4 -type f
+            cp /tmp/sf/pkg/package/bin/stockfish-19-lite-single.js app/src/main/assets/stockfish.js
+            ls -lh app/src/main/assets/stockfish.js
           fi
 
       - name: Build Debug APK
