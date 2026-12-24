@@ -12,28 +12,29 @@
     lines: {}
   };
 
-  // --- Панель управления ---
+  // --- Подвижная панель управления ---
   const panel = document.createElement('div');
   panel.id = 'cb-panel';
   panel.style.cssText = [
     'position:fixed',
-    'top:8px',
-    'left:8px',
+    'top:10px',
+    'left:10px',
     'z-index:99999',
     'background:rgba(15,18,22,0.92)',
     'color:#f3f6f9',
-    'border:1px solid rgba(255,255,255,0.16)',
+    'border:1px solid rgba(255,255,255,0.18)',
     'border-radius:10px',
     'padding:8px 10px',
     'font:12px/1.35 system-ui,-apple-system,sans-serif',
-    'box-shadow:0 6px 20px rgba(0,0,0,0.35)',
+    'box-shadow:0 6px 20px rgba(0,0,0,0.4)',
     'min-width:176px',
+    'touch-action:none',
     'user-select:none'
   ].join(';');
 
   panel.innerHTML = `
-    <div id="cb-header" style="display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;">
-      <strong style="font-size:12px;">Stockfish CB</strong>
+    <div id="cb-header" style="display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:move;">
+      <strong style="font-size:12px;">☰ Stockfish CB</strong>
       <span id="cb-status" style="font-size:11px;color:#9ecbff;">init...</span>
       <button id="cb-toggle-view" type="button" style="background:#262d36;color:#fff;border:0;border-radius:5px;padding:1px 6px;font-size:11px;">—</button>
     </div>
@@ -60,6 +61,7 @@
   `;
   document.body.appendChild(panel);
 
+  const headerEl = panel.querySelector('#cb-header');
   const statusEl = panel.querySelector('#cb-status');
   const movesEl = panel.querySelector('#cb-moves');
   const bodyEl = panel.querySelector('#cb-body');
@@ -67,6 +69,47 @@
   const depthSelect = panel.querySelector('#cb-depth');
   const enableBtn = panel.querySelector('#cb-enable');
   const recalcBtn = panel.querySelector('#cb-recalc');
+
+  // --- Перетаскивание панели (палец + мышь) ---
+  let dragOffsetX = 0;
+  let dragOffsetY = 0;
+  let dragging = false;
+
+  const startDrag = (clientX, clientY) => {
+    const rect = panel.getBoundingClientRect();
+    dragging = true;
+    dragOffsetX = clientX - rect.left;
+    dragOffsetY = clientY - rect.top;
+  };
+
+  const moveDrag = (clientX, clientY) => {
+    if (!dragging) return;
+    const x = Math.max(4, Math.min(window.innerWidth - panel.offsetWidth - 4, clientX - dragOffsetX));
+    const y = Math.max(4, Math.min(window.innerHeight - panel.offsetHeight - 4, clientY - dragOffsetY));
+    panel.style.left = `${x}px`;
+    panel.style.top = `${y}px`;
+  };
+
+  const endDrag = () => { dragging = false; };
+
+  headerEl.addEventListener('touchstart', (e) => {
+    if (e.target === toggleViewBtn) return;
+    const t = e.touches[0];
+    startDrag(t.clientX, t.clientY);
+  }, { passive: true });
+  window.addEventListener('touchmove', (e) => {
+    if (!dragging) return;
+    const t = e.touches[0];
+    moveDrag(t.clientX, t.clientY);
+  }, { passive: true });
+  window.addEventListener('touchend', endDrag);
+
+  headerEl.addEventListener('mousedown', (e) => {
+    if (e.target === toggleViewBtn) return;
+    startDrag(e.clientX, e.clientY);
+  });
+  window.addEventListener('mousemove', (e) => moveDrag(e.clientX, e.clientY));
+  window.addEventListener('mouseup', endDrag);
 
   toggleViewBtn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -91,7 +134,7 @@
       statusEl.textContent = 'paused';
     } else {
       state.lastFen = '';
-      statusEl.textContent = state.engineReady ? 'ready' : 'init...';
+      statusEl.textContent = state.engineReady ? 'ready' : 'load sf...';
     }
   });
 
@@ -231,7 +274,7 @@
     board.appendChild(svg);
   }
 
-  // --- Stockfish Worker ---
+  // --- Stockfish Worker через Blob ---
   let engine = null;
 
   async function initEngine() {
@@ -246,6 +289,7 @@
       const blob = new Blob([code], { type: 'application/javascript' });
       const blobUrl = URL.createObjectURL(blob);
       engine = new Worker(blobUrl);
+
       engine.onmessage = (e) => {
         const line = String(e.data || '');
         if (line === 'uciok') {
@@ -263,20 +307,20 @@
             const m2 = state.lines['2'] || '';
             movesEl.textContent = `${m1 || '—'} / ${m2 || '—'}`;
             const board = getBoard();
-            if (board && state.enabled) {
-              drawArrows(board, m1, m2);
-            }
+            if (board && state.enabled) drawArrows(board, m1, m2);
           }
         } else if (line.startsWith('bestmove ')) {
           if (state.enabled) statusEl.textContent = 'done';
         }
       };
+
       engine.onerror = () => {
         statusEl.textContent = 'worker err';
       };
+
       engine.postMessage('uci');
     } catch (_) {
-      statusEl.textContent = 'no engine';
+      statusEl.textContent = 'fetch err';
     }
   }
 

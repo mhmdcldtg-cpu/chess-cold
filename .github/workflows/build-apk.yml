@@ -28,14 +28,17 @@ jobs:
           fi
           chmod +x ./gradlew
 
-      - name: Fetch Stockfish npm package into assets
+      - name: Fetch Stockfish cleanly into assets
         run: |
           set -euo pipefail
-          mkdir -p /tmp/sf app/src/main/assets
+          rm -rf /tmp/sf app/src/main/assets/stockfish.js
+          mkdir -p /tmp/sf/pkg app/src/main/assets
           curl -fL "https://registry.npmjs.org/stockfish/-/stockfish-19.0.2.tgz" -o /tmp/sf/stockfish.tgz
-          mkdir -p /tmp/sf/pkg
           tar -xzf /tmp/sf/stockfish.tgz -C /tmp/sf/pkg
-          cp /tmp/sf/pkg/package/bin/stockfish-19-lite-single.js app/src/main/assets/stockfish.js
+          SF_BIN=$(find /tmp/sf/pkg -name "stockfish*lite*single*.js" | head -n 1)
+          echo "Using: $SF_BIN"
+          cp "$SF_BIN" app/src/main/assets/stockfish.js
+          test -s app/src/main/assets/stockfish.js
           ls -lh app/src/main/assets/stockfish.js
 
       - name: Build Debug APK
