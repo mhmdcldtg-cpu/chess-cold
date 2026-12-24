@@ -37,10 +37,14 @@ class MainActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView, url: String) {
                 super.onPageFinished(view, url)
                 if (url.contains("chess.com")) {
-                    val script = assets.open("chess-bridge.user.js")
-                        .bufferedReader()
-                        .use { it.readText() }
-                    view.evaluateJavascript(script, null)
+                    try {
+                        val script = assets.open("chess-bridge.user.js")
+                            .bufferedReader()
+                            .use { it.readText() }
+                        view.evaluateJavascript(script, null)
+                    } catch (_: Exception) {
+                        // Не роняем приложение, если скрипт ещё не добавлен в assets
+                    }
                 }
             }
         }
