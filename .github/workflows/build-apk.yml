@@ -30,15 +30,13 @@ jobs:
 
       - name: Fetch Stockfish npm package into assets
         run: |
+          set -euo pipefail
           mkdir -p /tmp/sf app/src/main/assets
-          curl -fL "https://registry.npmjs.org/stockfish/-/stockfish-19.0.2.tgz" -o /tmp/sf/stockfish.tgz || true
-          if [ -s /tmp/sf/stockfish.tgz ]; then
-            mkdir -p /tmp/sf/pkg
-            tar -xzf /tmp/sf/stockfish.tgz -C /tmp/sf/pkg
-            find /tmp/sf/pkg -maxdepth 4 -type f
-            cp /tmp/sf/pkg/package/bin/stockfish-19-lite-single.js app/src/main/assets/stockfish.js
-            ls -lh app/src/main/assets/stockfish.js
-          fi
+          curl -fL "https://registry.npmjs.org/stockfish/-/stockfish-19.0.2.tgz" -o /tmp/sf/stockfish.tgz
+          mkdir -p /tmp/sf/pkg
+          tar -xzf /tmp/sf/stockfish.tgz -C /tmp/sf/pkg
+          cp /tmp/sf/pkg/package/bin/stockfish-19-lite-single.js app/src/main/assets/stockfish.js
+          ls -lh app/src/main/assets/stockfish.js
 
       - name: Build Debug APK
         run: ./gradlew assembleDebug --stacktrace
