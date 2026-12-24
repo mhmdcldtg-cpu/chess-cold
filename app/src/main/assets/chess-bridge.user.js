@@ -234,9 +234,18 @@
   // --- Stockfish Worker ---
   let engine = null;
 
-  function initEngine() {
+  async function initEngine() {
+    statusEl.textContent = 'load sf...';
     try {
-      engine = new Worker(STOCKFISH_URL);
+      const res = await fetch(STOCKFISH_URL, { cache: 'no-store' });
+      if (!res.ok) {
+        statusEl.textContent = 'sf ' + res.status;
+        return;
+      }
+      const code = await res.text();
+      const blob = new Blob([code], { type: 'application/javascript' });
+      const blobUrl = URL.createObjectURL(blob);
+      engine = new Worker(blobUrl);
       engine.onmessage = (e) => {
         const line = String(e.data || '');
         if (line === 'uciok') {
