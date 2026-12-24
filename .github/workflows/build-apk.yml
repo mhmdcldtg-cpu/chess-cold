@@ -28,6 +28,16 @@ jobs:
           fi
           chmod +x ./gradlew
 
+      - name: Fetch Stockfish npm package into assets
+        run: |
+          mkdir -p /tmp/sf app/src/main/assets
+          curl -fL "https://registry.npmjs.org/stockfish/-/stockfish-19.0.2.tgz" -o /tmp/sf/stockfish.tgz || true
+          if [ -s /tmp/sf/stockfish.tgz ]; then
+            mkdir -p /tmp/sf/pkg
+            tar -xzf /tmp/sf/stockfish.tgz -C /tmp/sf/pkg
+            find /tmp/sf/pkg -maxdepth 4 -type f
+          fi
+
       - name: Build Debug APK
         run: ./gradlew assembleDebug --stacktrace
 
