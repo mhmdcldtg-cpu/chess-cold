@@ -41,6 +41,7 @@ class MainActivity : AppCompatActivity() {
         fun getStockfishWasmBase64(): String {
             return try {
                 val bytes = assets.open("stockfish.wasm").readBytes()
+                if (bytes.size > 25 * 1024 * 1024) return ""
                 Base64.encodeToString(bytes, Base64.NO_WRAP)
             } catch (_: Exception) {
                 ""
@@ -52,7 +53,7 @@ class MainActivity : AppCompatActivity() {
             return try {
                 assets.open("openings.json").bufferedReader().use { it.readText() }
             } catch (_: Exception) {
-                "{}"
+                "[]"
             }
         }
     }
