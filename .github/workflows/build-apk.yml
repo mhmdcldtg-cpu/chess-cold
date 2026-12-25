@@ -1,4 +1,4 @@
-name: Build ChessBridge APK
+name: Build Debug APK
 
 on:
   push:
@@ -9,24 +9,47 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
         with:
-          distribution: temurin
           java-version: '17'
+          distribution: 'temurin'
 
-      - uses: android-actions/setup-android@v3
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
 
-      - name: Check assets
+      - name: Ensure Gradle wrapper exists
         run: |
-          ls -la app/src/main/assets/
-          test -s app/src/main/assets/chess-bridge.user.js
+          if [ ! -f ./gradlew ]; then
+            gradle wrapper --gradle-version 8.7 --distribution-type bin
+          fi
+          chmod +x ./gradlew
+
+      - name: Fetch Stockfish JS + WASM into assets
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/sf app/src/main/assets/stockfish*
+          mkdir -p /tmp/sf/pkg app/src/main/assets
+          curl -fL "https://registry.npmjs.org/stockfish/-/stockfish-19.0.2.tgz" -o /tmp/sf/stockfish.tgz
+          tar -xzf /tmp/sf/stockfish.tgz -C /tmp/sf/pkg
+          SF_JS=$(find /tmp/sf/pkg -name "stockfish*lite*single*.js" | head -n 1)
+          SF_WASM=$(find /tmp/sf/pkg -name "stockfish*lite*single*.wasm" | head -n 1)
+          echo "JS: $SF_JS"
+          echo "WASM: $SF_WASM"
+          cp "$SF_JS" app/src/main/assets/stockfish.js
+          if [ -n "${SF_WASM:-}" ] && [ -f "$SF_WASM" ]; then
+            cp "$SF_WASM" "app/src/main/assets/$(basename "$SF_WASM")"
+            cp "$SF_WASM" app/src/main/assets/stockfish.wasm
+          fi
+          ls -lh app/src/main/assets/
 
       - name: Build Debug APK
         run: ./gradlew assembleDebug --stacktrace
 
-      - name: Upload APK artifact
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: chessbridge-debug-apk
