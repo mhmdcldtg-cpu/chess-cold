@@ -1,7 +1,11 @@
 package com.local.chessbridge
 
 import android.annotation.SuppressLint
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Bundle
+import android.util.Base64
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -14,6 +18,44 @@ import androidx.webkit.WebViewAssetLoader
 class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
+
+    inner class NativeBridge {
+        @JavascriptInterface
+        fun isOnline(): Boolean {
+            val cm = getSystemService(CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+            val net = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(net) ?: return false
+            return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        }
+
+        @JavascriptInterface
+        fun getStockfishJs(): String {
+            return try {
+                assets.open("stockfish.js").bufferedReader().use { it.readText() }
+            } catch (_: Exception) {
+                ""
+            }
+        }
+
+        @JavascriptInterface
+        fun getStockfishWasmBase64(): String {
+            return try {
+                val bytes = assets.open("stockfish.wasm").readBytes()
+                Base64.encodeToString(bytes, Base64.NO_WRAP)
+            } catch (_: Exception) {
+                ""
+            }
+        }
+
+        @JavascriptInterface
+        fun getOpeningsJson(): String {
+            return try {
+                assets.open("openings.json").bufferedReader().use { it.readText() }
+            } catch (_: Exception) {
+                "{}"
+            }
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -31,6 +73,7 @@ class MainActivity : AppCompatActivity() {
             settings.allowContentAccess = true
             settings.mediaPlaybackRequiresUserGesture = false
 
+            addJavascriptInterface(NativeBridge(), "ChessBridgeNative")
             webChromeClient = WebChromeClient()
 
             webViewClient = object : WebViewClient() {
@@ -40,31 +83,7 @@ class MainActivity : AppCompatActivity() {
                 ): WebResourceResponse? {
                     val url = request.url
                     if (url.host == "appassets.androidplatform.net") {
-                        val response = assetLoader.shouldInterceptRequest(url) ?: return null
-                        val status = response.statusCode
-                        if (status !in 100..599) return response
-
-                        val headers = (response.responseHeaders ?: emptyMap()).toMutableMap()
-                        headers["Access-Control-Allow-Origin"] = "*"
-                        headers["Access-Control-Allow-Methods"] = "GET, OPTIONS"
-                        headers["Access-Control-Allow-Headers"] = "*"
-                        headers["Cross-Origin-Resource-Policy"] = "cross-origin"
-
-                        val path = url.path.orEmpty()
-                        val mimeType = when {
-                            path.endsWith(".wasm", ignoreCase = true) -> "application/wasm"
-                            path.endsWith(".js", ignoreCase = true) -> "application/javascript"
-                            else -> response.mimeType ?: "application/octet-stream"
-                        }
-
-                        return WebResourceResponse(
-                            mimeType,
-                            response.encoding ?: "utf-8",
-                            status,
-                            response.reasonPhrase?.ifBlank { "OK" } ?: "OK",
-                            headers,
-                            response.data
-                        )
+                        return assetLoader.shouldInterceptRequest(url)
                     }
                     return super.shouldInterceptRequest(view, request)
                 }

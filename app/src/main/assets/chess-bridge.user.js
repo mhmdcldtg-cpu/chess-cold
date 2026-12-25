@@ -280,19 +280,29 @@
   async function initEngine() {
     statusEl.textContent = 'load sf...';
     try {
-      const res = await fetch(STOCKFISH_URL, { cache: 'no-store' });
-      if (!res.ok) {
-        statusEl.textContent = 'sf ' + res.status;
-        return;
+      let code = '';
+      let wasmBase64 = '';
+      if (window.ChessBridgeNative && typeof window.ChessBridgeNative.getStockfishJs === 'function') {
+        code = window.ChessBridgeNative.getStockfishJs() || '';
+        if (typeof window.ChessBridgeNative.getStockfishWasmBase64 === 'function') {
+          wasmBase64 = window.ChessBridgeNative.getStockfishWasmBase64() || '';
+        }
       }
-      const code = await res.text();
+      if (!code) {
+        const res = await fetch(STOCKFISH_URL, { cache: 'no-store' });
+        if (!res.ok) { statusEl.textContent = 'sf ' + res.status; return; }
+        code = await res.text();
+      }
       const wasmUrl = 'https://appassets.androidplatform.net/assets/stockfish.wasm';
-      const shim = `self.Module = self.Module || {}; self.Module.locateFile = function(path){ return path.endsWith('.wasm') ? '${wasmUrl}' : path; };\n`;
+      const shim = wasmBase64
+        ? `const raw = atob('${wasmBase64}'); const bytes = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i); self.Module = self.Module || {}; self.Module.wasmBinary = bytes.buffer;\n`
+        : `self.Module = self.Module || {}; self.Module.locateFile = function(path){ return path.endsWith('.wasm') ? '${wasmUrl}' : path; };\n`;
       const blob = new Blob([shim + code], { type: 'application/javascript' });
       const blobUrl = URL.createObjectURL(blob);
       engine = new Worker(blobUrl);
-      setTimeout(() => { if (!state.engineReady && statusEl.textContent === 'load sf...') statusEl.textContent = 'sf timeout'; }, 6000);
-
+      setTimeout(() => {
+        if (!state.engineReady && statusEl.textContent === 'load sf...') statusEl.textContent = 'sf timeout';
+      }, 6000);
       engine.onmessage = (e) => {
         const line = String(e.data || '');
         if (line === 'uciok') {
@@ -316,17 +326,12 @@
           if (state.enabled) statusEl.textContent = 'done';
         }
       };
-
-      engine.onerror = () => {
-        statusEl.textContent = 'worker err';
-      };
-
+      engine.onerror = () => { statusEl.textContent = 'worker err'; };
       engine.postMessage('uci');
     } catch (err) {
-      statusEl.textContent = 'err: ' + (err && err.name ? err.name : 'fetch');
+      statusEl.textContent = 'err: ' + (err && err.name ? err.name : 'bridge');
     }
   }
-
   initEngine();
 
   setInterval(() => {
