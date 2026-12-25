@@ -286,9 +286,12 @@
         return;
       }
       const code = await res.text();
-      const blob = new Blob([code], { type: 'application/javascript' });
+      const wasmUrl = 'https://appassets.androidplatform.net/assets/stockfish.wasm';
+      const shim = `self.Module = self.Module || {}; self.Module.locateFile = function(path){ return path.endsWith('.wasm') ? '${wasmUrl}' : path; };\n`;
+      const blob = new Blob([shim + code], { type: 'application/javascript' });
       const blobUrl = URL.createObjectURL(blob);
       engine = new Worker(blobUrl);
+      setTimeout(() => { if (!state.engineReady && statusEl.textContent === 'load sf...') statusEl.textContent = 'sf timeout'; }, 6000);
 
       engine.onmessage = (e) => {
         const line = String(e.data || '');
