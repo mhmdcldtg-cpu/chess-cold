@@ -322,8 +322,8 @@
       };
 
       engine.postMessage('uci');
-    } catch (_) {
-      statusEl.textContent = 'fetch err';
+    } catch (err) {
+      statusEl.textContent = 'err: ' + (err && err.name ? err.name : 'fetch');
     }
   }
 
