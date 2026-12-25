@@ -28,18 +28,23 @@ jobs:
           fi
           chmod +x ./gradlew
 
-      - name: Fetch Stockfish cleanly into assets
+      - name: Fetch Stockfish JS + WASM into assets
         run: |
           set -euo pipefail
-          rm -rf /tmp/sf app/src/main/assets/stockfish.js
+          rm -rf /tmp/sf app/src/main/assets/stockfish*
           mkdir -p /tmp/sf/pkg app/src/main/assets
           curl -fL "https://registry.npmjs.org/stockfish/-/stockfish-19.0.2.tgz" -o /tmp/sf/stockfish.tgz
           tar -xzf /tmp/sf/stockfish.tgz -C /tmp/sf/pkg
-          SF_BIN=$(find /tmp/sf/pkg -name "stockfish*lite*single*.js" | head -n 1)
-          echo "Using: $SF_BIN"
-          cp "$SF_BIN" app/src/main/assets/stockfish.js
-          test -s app/src/main/assets/stockfish.js
-          ls -lh app/src/main/assets/stockfish.js
+          SF_JS=$(find /tmp/sf/pkg -name "stockfish*lite*single*.js" | head -n 1)
+          SF_WASM=$(find /tmp/sf/pkg -name "stockfish*lite*single*.wasm" | head -n 1)
+          echo "JS: $SF_JS"
+          echo "WASM: $SF_WASM"
+          cp "$SF_JS" app/src/main/assets/stockfish.js
+          if [ -n "${SF_WASM:-}" ] && [ -f "$SF_WASM" ]; then
+            cp "$SF_WASM" "app/src/main/assets/$(basename "$SF_WASM")"
+            cp "$SF_WASM" app/src/main/assets/stockfish.wasm
+          fi
+          ls -lh app/src/main/assets/
 
       - name: Build Debug APK
         run: ./gradlew assembleDebug --stacktrace
